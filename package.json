@@ -1,0 +1,26 @@
+{
+  "name": "dealwatch",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/core",
+    "apps/customer-api",
+    "apps/employee-api",
+    "apps/customer-web",
+    "apps/employee-web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n customer-api,employee-api,customer-web,employee-web -c blue,magenta,green,yellow \"npm run dev -w @dealwatch/customer-api\" \"npm run dev -w @dealwatch/employee-api\" \"npm run dev -w @dealwatch/customer-web\" \"npm run dev -w @dealwatch/employee-web\"",
+    "test": "node --import tsx --test packages/core/test/*.test.ts",
+    "typecheck": "tsc -p packages/core/tsconfig.json --noEmit && tsc -p apps/customer-api/tsconfig.json --noEmit && tsc -p apps/employee-api/tsconfig.json --noEmit && tsc -p apps/customer-web/tsconfig.json --noEmit && tsc -p apps/employee-web/tsconfig.json --noEmit",
+    "demo:video": "npm install --prefix demo --no-audit --no-fund && node demo/record.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "concurrently": "^9.2.1",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  }
+}

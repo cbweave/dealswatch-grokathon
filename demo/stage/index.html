@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>DealWatch demo stage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #090a0d;
+    --ink: #f5f5f2;
+    --ink-2: #b8bcc4;
+    --ink-3: #7b808a;
+    --line: rgba(255, 255, 255, 0.08);
+    --blue: #6f95ff;
+    --green: #3fd394;
+    --grad: linear-gradient(100deg, #5b7cff 0%, #7a6bff 40%, #2fd396 100%);
+    --ease: cubic-bezier(0.65, 0, 0.35, 1);
+    --out: cubic-bezier(0.16, 1, 0.3, 1);
+    --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--bg); }
+  body { font-family: "IBM Plex Sans", system-ui, sans-serif; color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+  .backdrop { position: absolute; inset: 0; overflow: hidden; }
+  .backdrop::before {
+    content: ""; position: absolute; inset: -64px;
+    background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 64px 64px; opacity: 0.4;
+    mask-image: radial-gradient(ellipse 70% 60% at 50% 45%, #000 25%, transparent 75%);
+    animation: grid 16s linear infinite;
+  }
+  @keyframes grid { to { transform: translate(64px, 64px); } }
+  .glow { position: absolute; border-radius: 50%; }
+  .glow.a { width: 1400px; height: 1100px; left: -500px; top: -520px; background: radial-gradient(closest-side, rgba(36, 67, 184, 0.62), transparent); animation: drift 14s ease-in-out infinite alternate; }
+  .glow.b { width: 1300px; height: 1000px; right: -520px; bottom: -480px; background: radial-gradient(closest-side, rgba(13, 122, 85, 0.5), transparent); animation: drift 17s ease-in-out infinite alternate-reverse; }
+  .glow.c { width: 1000px; height: 800px; left: 40%; top: 25%; background: radial-gradient(closest-side, rgba(90, 59, 209, 0.2), transparent); animation: drift 11s ease-in-out infinite alternate; }
+  @keyframes drift { to { transform: translate(160px, 100px) scale(1.15); } }
+
+  /* Camera: everything that zooms together */
+  #camera { position: absolute; inset: 0; transform-origin: 0 0; transition: transform 0.85s var(--ease); }
+
+  .win {
+    position: absolute; border-radius: 14px; overflow: hidden; background: #1a1b1f;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 50px 100px -20px rgba(0, 0, 0, 0.8), 0 0 80px rgba(91, 124, 255, 0.12);
+    transition: left 0.8s var(--ease), top 0.8s var(--ease), width 0.8s var(--ease), height 0.8s var(--ease), opacity 0.5s var(--ease);
+  }
+  .bar { height: 40px; display: flex; align-items: center; gap: 14px; padding: 0 16px; background: #1f2025; border-bottom: 1px solid rgba(255, 255, 255, 0.06); }
+  .lights { display: flex; gap: 7px; }
+  .lights i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+  .lights i:nth-child(1) { background: #ff5f57; } .lights i:nth-child(2) { background: #febc2e; } .lights i:nth-child(3) { background: #28c840; }
+  .url { flex: 1; max-width: 560px; margin: 0 auto; height: 26px; border-radius: 7px; background: #141519; color: var(--ink-3); font: 500 13px "IBM Plex Mono", monospace; display: flex; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; }
+  .url b { color: var(--ink-2); font-weight: 500; }
+  .tag { font: 600 11.5px "IBM Plex Sans"; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); min-width: 120px; text-align: right; }
+  .content { position: absolute; top: 40px; left: 0; right: 0; bottom: 0; overflow: hidden; background: #f6f6f3; }
+  .content iframe { border: 0; position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #f6f6f3; transition: transform 0.8s var(--ease), width 0.8s var(--ease), height 0.8s var(--ease); }
+
+  .cursor { position: absolute; left: 0; top: 0; width: 30px; height: 30px; transform: translate(960px, 1300px); transition: transform 0.6s var(--ease), opacity 0.3s; filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45)); z-index: 5; }
+  .ripple { position: absolute; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; border: 3px solid var(--blue); background: rgba(111, 149, 255, 0.3); animation: ripple 0.6s var(--out) forwards; z-index: 4; }
+  @keyframes ripple { from { transform: scale(0.3); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+  .dim { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: rgba(6, 7, 10, 0.42); opacity: 0; transition: opacity 0.35s var(--ease); }
+  .dim.show { opacity: 1; }
+  .hl { position: absolute; border-radius: 12px; border: 3px solid var(--blue); box-shadow: 0 0 40px rgba(111, 149, 255, 0.6); transition: opacity 0.35s var(--ease), transform 0.5s var(--spring); opacity: 0; transform: scale(1.06); }
+  .hl.show { opacity: 1; transform: none; }
+  .hl .lbl { position: absolute; left: -3px; bottom: calc(100% + 10px); background: var(--grad); color: #fff; font: 600 16px "IBM Plex Sans"; padding: 7px 13px; border-radius: 9px; white-space: nowrap; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4); transform-origin: left bottom; animation: pop 0.5s var(--spring) both 0.1s; }
+  .hl .lbl.below { bottom: auto; top: calc(100% + 10px); transform-origin: left top; }
+  .hl.green { border-color: var(--green); box-shadow: 0 0 40px rgba(63, 211, 148, 0.6); }
+  @keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* Captions */
+  .caption { position: absolute; left: 0; right: 0; bottom: 0; height: 170px; padding: 0 70px 28px; display: flex; align-items: flex-end; gap: 28px; background: linear-gradient(180deg, transparent, rgba(9, 10, 13, 0.92) 55%); transition: opacity 0.4s var(--ease); z-index: 10; }
+  .cap-text { flex: 1; min-width: 0; position: relative; height: 104px; }
+  .cap { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; transition: opacity 0.35s var(--ease), transform 0.55s var(--out), filter 0.4s; }
+  .cap.out { opacity: 0; transform: translateY(-16px); filter: blur(6px); }
+  .cap.in { opacity: 0; transform: translateY(22px); filter: blur(6px); }
+  .chip { align-self: flex-start; font: 700 13px "IBM Plex Sans"; letter-spacing: 0.1em; text-transform: uppercase; color: #fff; background: var(--grad); padding: 4px 10px; border-radius: 6px; margin-bottom: 9px; }
+  .cap h2 { margin: 0; font-size: 36px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+  .cap p { margin: 5px 0 0; font-size: 19px; color: var(--ink-2); line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chapters { display: flex; gap: 4px; flex: none; margin-bottom: 6px; }
+  .chapters span { font: 500 14px "IBM Plex Sans"; color: var(--ink-3); padding: 7px 13px; border-radius: 999px; transition: all 0.4s; white-space: nowrap; }
+  .chapters span.on { color: #fff; background: rgba(111, 149, 255, 0.22); box-shadow: inset 0 0 0 1px rgba(111, 149, 255, 0.5); }
+  .chapters span.done { color: var(--ink-2); }
+
+  /* Slate: full-screen colour wipe with a big title */
+  .slate { position: absolute; inset: 0; z-index: 30; pointer-events: none; transform: translateX(110%) skewX(-8deg); background: var(--grad); display: grid; align-content: center; padding: 0 170px; transition: transform 0.5s var(--ease); }
+  .slate.in { transform: translateX(0) skewX(0); }
+  .slate.out { transform: translateX(-110%) skewX(-8deg); }
+  .slate .k { font: 700 22px "IBM Plex Mono"; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(255, 255, 255, 0.8); }
+  .slate h1 { font-size: 150px; line-height: 0.95; margin: 14px 0 0; letter-spacing: -0.05em; font-weight: 700; color: #fff; }
+  .slate p { font-size: 34px; color: rgba(255, 255, 255, 0.9); margin: 24px 0 0; font-weight: 500; }
+  .slate.in .k, .slate.in h1, .slate.in p { animation: rise 0.6s var(--out) both; }
+  .slate.in h1 { animation-delay: 0.06s; } .slate.in p { animation-delay: 0.14s; }
+  @keyframes rise { from { transform: translateX(80px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+  /* Cards */
+  .card { position: absolute; inset: 0; display: grid; place-items: center; opacity: 0; transition: opacity 0.5s var(--ease); pointer-events: none; z-index: 20; }
+  .card.show { opacity: 1; }
+  .mark { width: 110px; height: 110px; border-radius: 28px; background: var(--ink); color: #0b0c0f; display: grid; place-items: center; box-shadow: 0 0 0 1px rgba(255,255,255,.2), 0 24px 80px rgba(111, 149, 255, 0.45); }
+  .intro { text-align: center; display: grid; justify-items: center; }
+  .card.show .intro .mark { animation: logo 0.9s var(--spring) both; }
+  @keyframes logo { from { transform: scale(0.2) rotate(-25deg); opacity: 0; } to { transform: none; opacity: 1; } }
+  .intro h1 { font-size: 132px; line-height: 1; margin: 34px 0 0; font-weight: 700; letter-spacing: -0.05em; }
+  .intro h1 span { display: inline-block; opacity: 0; transform: translateY(40px) scale(0.9); filter: blur(10px); }
+  .card.show .intro h1 span { animation: word 0.6s var(--out) forwards; }
+  @keyframes word { to { opacity: 1; transform: none; filter: none; } }
+  .intro h1 em { font-style: normal; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .intro .by { font-size: 30px; color: var(--ink-2); margin-top: 22px; opacity: 0; }
+  .card.show .intro .by { animation: fade 0.6s var(--out) forwards 0.9s; }
+  @keyframes fade { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+  .stats { display: flex; gap: 70px; margin-top: 48px; }
+  .stats div { opacity: 0; }
+  .card.show .stats div { animation: fade 0.6s var(--out) forwards; }
+  .card.show .stats div:nth-child(1) { animation-delay: 1.1s; } .card.show .stats div:nth-child(2) { animation-delay: 1.25s; } .card.show .stats div:nth-child(3) { animation-delay: 1.4s; }
+  .stats b { display: block; font: 600 56px "IBM Plex Mono"; letter-spacing: -0.03em; }
+  .stats span { font-size: 19px; color: var(--ink-3); }
+
+  .how { width: 1640px; }
+  .how .eyebrow { font: 700 16px "IBM Plex Mono"; letter-spacing: 0.1em; text-transform: uppercase; color: var(--blue); }
+  .how h2 { font-size: 66px; margin: 8px 0 44px; letter-spacing: -0.04em; font-weight: 700; }
+  .flow { position: relative; height: 430px; }
+  .node { position: absolute; width: 300px; padding: 22px 24px; border-radius: 18px; background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.13); opacity: 0; transform: translateY(24px) scale(0.94); transition: opacity 0.5s var(--out), transform 0.6s var(--spring), border-color 0.4s, box-shadow 0.4s; }
+  .node.show { opacity: 1; transform: none; }
+  .node.hot { border-color: rgba(111, 149, 255, 0.85); box-shadow: 0 0 0 1px rgba(111, 149, 255, 0.4), 0 0 60px rgba(111, 149, 255, 0.35); }
+  .node .k { font: 600 12.5px "IBM Plex Sans"; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3); }
+  .node h3 { margin: 6px 0 6px; font-size: 26px; font-weight: 600; letter-spacing: -0.01em; }
+  .node p { margin: 0; font-size: 16.5px; color: var(--ink-2); line-height: 1.45; }
+  .node code { font: 500 14px "IBM Plex Mono"; color: #a9bfff; }
+  .node.grok { background: linear-gradient(160deg, rgba(91, 124, 255, 0.3), rgba(47, 211, 150, 0.12)); border-color: rgba(111, 149, 255, 0.6); }
+  .node.grok h3 { font-size: 34px; }
+  .wires { position: absolute; inset: 0; overflow: visible; }
+  .wires path { fill: none; stroke: rgba(255, 255, 255, 0.25); stroke-width: 2; stroke-dasharray: 600; stroke-dashoffset: 600; transition: stroke-dashoffset 0.6s var(--ease); }
+  .wires path.show { stroke-dashoffset: 0; }
+  .wires .pulse { fill: #b9caff; filter: drop-shadow(0 0 10px #6f95ff); opacity: 0; }
+  .wires text { fill: var(--ink-3); font: 500 14px "IBM Plex Mono"; opacity: 0; transition: opacity 0.4s; }
+  .wires text.show { opacity: 1; }
+  .how .note { margin-top: 18px; font-size: 18px; color: var(--ink-3); opacity: 0; transition: opacity 0.6s; }
+  .how .note.show { opacity: 1; }
+
+  .outro { width: 1560px; display: grid; justify-items: center; text-align: center; }
+  .outro h2 { font-size: 96px; letter-spacing: -0.05em; margin: 30px 0 8px; font-weight: 700; line-height: 1.02; }
+  .outro h2 em { font-style: normal; background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .outro .sub { font-size: 28px; color: var(--ink-2); margin: 0 0 50px; }
+  .checks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 28px 44px; text-align: left; width: 100%; }
+  .checks div { display: flex; gap: 14px; align-items: flex-start; font-size: 23px; line-height: 1.35; opacity: 0; }
+  .card.show .checks div { animation: fade 0.5s var(--out) forwards; }
+  .checks svg { flex: none; margin-top: 3px; }
+  .checks small { display: block; color: var(--ink-3); font-size: 17px; margin-top: 3px; }
+  .card.show .outro .mark { animation: logo 0.8s var(--spring) both; }
+  .outro > h2, .outro > .sub { opacity: 0; }
+  .card.show .outro > h2 { animation: fade 0.6s var(--out) forwards 0.15s; }
+  .card.show .outro > .sub { animation: fade 0.6s var(--out) forwards 0.3s; }
+</style>
+</head>
+<body>
+<div class="backdrop"><div class="glow a"></div><div class="glow b"></div><div class="glow c"></div></div>
+
+<div id="camera">
+  <div class="win" id="win-c">
+    <div class="bar"><div class="lights"><i></i><i></i><i></i></div><div class="url"><b>localhost:5173</b></div><div class="tag">Customer site</div></div>
+    <div class="content"><iframe name="customer" title="Customer site"></iframe></div>
+  </div>
+  <div class="win" id="win-o">
+    <div class="bar"><div class="lights"><i></i><i></i><i></i></div><div class="url"><b>localhost:5174</b></div><div class="tag">Ops console</div></div>
+    <div class="content"><iframe name="ops" title="Ops console"></iframe></div>
+  </div>
+  <div id="overlay" style="position:absolute;inset:0;pointer-events:none">
+    <svg class="cursor" id="cursor" viewBox="0 0 24 24"><path d="M4 2.5l15 9.2-6.6 1.4 3.9 7.3-3 1.6-3.9-7.4L4.5 19z" fill="#fff" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/></svg>
+  </div>
+</div>
+
+<div id="hud" style="position:absolute;inset:0;pointer-events:none;z-index:9"></div>
+
+<div class="caption" id="caption"><div class="cap-text" id="cap-text"></div><div class="chapters" id="chapters"></div></div>
+
+<div class="card" id="card-intro">
+  <div class="intro">
+    <div class="mark"><svg width="66" height="66" viewBox="0 0 16 16"><path d="M2 4.5l4 4 2.5-2.5L14 11.5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="11.5" r="1.4" fill="currentColor"/></svg></div>
+    <h1><span style="animation-delay:.25s">Know</span> <span style="animation-delay:.4s"><em>when</em></span> <span style="animation-delay:.55s">to</span> <span style="animation-delay:.7s">buy.</span></h1>
+    <div class="by">DealWatch, a shopping service run by Grok Bot</div>
+    <div class="stats" id="stats"></div>
+  </div>
+</div>
+
+<div class="card" id="card-how">
+  <div class="how">
+    <div class="eyebrow">How it works</div>
+    <h2>Webhook in. Grok Bot does the work.</h2>
+    <div class="flow">
+      <svg class="wires" width="1640" height="430" viewBox="0 0 1640 430">
+        <path id="w1" d="M300 85 C 360 85, 360 215, 420 215" />
+        <path id="w2" d="M300 345 C 360 345, 360 215, 420 215" />
+        <path id="w3" d="M720 215 L 830 215" />
+        <path id="w4" d="M1150 215 L 1260 215" />
+        <text id="t3" x="740" y="200">webhook</text>
+        <text id="t4" x="1185" y="200">MCP</text>
+        <circle class="pulse" id="p1" r="7" /><circle class="pulse" id="p2" r="7" /><circle class="pulse" id="p3" r="7" />
+      </svg>
+      <div class="node" id="n1" style="left:0;top:0"><div class="k">Workflow 1</div><h3>Customer request</h3><p>A link, a search, or a plain-language need.</p><p style="margin-top:8px"><code>request.submitted</code></p></div>
+      <div class="node" id="n2" style="left:0;top:250px"><div class="k">Workflow 2</div><h3>Market monitor</h3><p>Price drops, restocks, new products.</p><p style="margin-top:8px"><code>price.changed</code> <code>product.discovered</code></p></div>
+      <div class="node" id="n3" style="left:420px;top:135px"><div class="k">DealWatch</div><h3>Event outbox</h3><p>Signed, queued, retried, rate-limited.</p></div>
+      <div class="node grok" id="n4" style="left:830px;top:110px;width:320px"><div class="k" style="color:#c3d1ff">Grok Bot routine</div><h3>Grok Bot</h3><p>Gets the playbook, interprets, decides, closes the workflow.</p></div>
+      <div class="node" id="n5" style="left:1260px;top:110px;width:380px"><div class="k">17 DealWatch tools</div><h3>Real business actions</h3><p><code>evaluate_candidates</code> <code>run_forecast</code><br /><code>update_watchlist_candidates</code><br /><code>send_notification</code></p></div>
+    </div>
+    <div class="note" id="how-note"></div>
+  </div>
+</div>
+
+<div class="card" id="card-outro">
+  <div class="outro">
+    <div class="mark" style="width:84px;height:84px;border-radius:22px"><svg width="50" height="50" viewBox="0 0 16 16"><path d="M2 4.5l4 4 2.5-2.5L14 11.5" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="14" cy="11.5" r="1.4" fill="currentColor"/></svg></div>
+    <h2>DealWatch. <em>Run by Grok Bot.</em></h2>
+    <p class="sub" id="outro-sub"></p>
+    <div class="checks" id="outro-checks"></div>
+  </div>
+</div>
+
+<div class="slate" id="slate"><div class="k" id="slate-k"></div><h1 id="slate-t"></h1><p id="slate-p"></p></div>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  // [left, top, width, height, iframe scale, opacity]
+  const LAYOUTS = {
+    c: { c: [130, 36, 1660, 900, 1.2, 1], o: [2010, 36, 1660, 900, 1.2, 0] },
+    o: { c: [-1790, 36, 1660, 900, 1.2, 0], o: [130, 36, 1660, 900, 1.2, 1] },
+    split: { c: [36, 36, 912, 900, 0.82, 1], o: [972, 36, 912, 900, 0.82, 1] },
+    none: { c: [130, 120, 1660, 900, 1.2, 0], o: [130, 120, 1660, 900, 1.2, 0] },
+  };
+  let layoutName = "none";
+  function placeWin(key, [l, t, w, h, s, o]) {
+    const win = $(`win-${key}`);
+    Object.assign(win.style, { left: l + "px", top: t + "px", width: w + "px", height: h + "px", opacity: o });
+    const f = win.querySelector("iframe");
+    Object.assign(f.style, { width: w / s + "px", height: (h - 40) / s + "px", transform: `scale(${s})` });
+  }
+  function layout(name) {
+    layoutName = name;
+    placeWin("c", LAYOUTS[name].c);
+    placeWin("o", LAYOUTS[name].o);
+    $("caption").style.opacity = name === "none" ? 0 : 1;
+  }
+  function toScreen(key, r) {
+    const [l, t, , , s] = LAYOUTS[layoutName][key];
+    return { x: l + r.x * s, y: t + 40 + r.y * s, w: r.w * s, h: r.h * s };
+  }
+
+  // Camera: centre a stage-space rect in the area above the captions.
+  let cam = { s: 1, tx: 0, ty: 0 };
+  function zoom(b, maxScale = 1.9, win) {
+    if (!b) { cam = { s: 1, tx: 0, ty: 0 }; return void ($("camera").style.transform = "none"); }
+    if (win) {
+      // Only the part of the element that is visible in its window counts.
+      const [l, t, w, h] = LAYOUTS[layoutName][win];
+      const x1 = Math.max(b.x, l), y1 = Math.max(b.y, t + 40), x2 = Math.min(b.x + b.w, l + w), y2 = Math.min(b.y + b.h, t + h);
+      b = { x: x1, y: y1, w: Math.max(40, x2 - x1), h: Math.max(40, y2 - y1) };
+    }
+    const s = Math.max(1, Math.min(maxScale, 1.55, (1920 * 0.78) / b.w, (880 * 0.72) / b.h));
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    let tx = 960 - s * cx, ty = 470 - s * cy;
+    cam = { s, tx, ty };
+    $("camera").style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
+  }
+
+  async function caption({ chip, title, sub }) {
+    const box = $("cap-text");
+    const old = [...box.children];
+    old.forEach((el) => { el.classList.add("out"); setTimeout(() => el.remove(), 500); });
+    const el = document.createElement("div");
+    el.className = "cap in";
+    el.innerHTML = `${chip ? `<div class="chip">${chip}</div>` : ""}<h2>${title}</h2>${sub ? `<p>${sub}</p>` : ""}`;
+    box.appendChild(el);
+    await sleep(old.length ? 160 : 20);
+    requestAnimationFrame(() => el.classList.remove("in"));
+  }
+  function chapters(list, on) {
+    $("chapters").innerHTML = list.map((c, i) => `<span class="${i === on ? "on" : i < on ? "done" : ""}">${c}</span>`).join("");
+  }
+  function cursorTo(x, y, opts = {}) {
+    const c = $("cursor");
+    c.style.transitionDuration = (opts.ms ?? 600) + "ms";
+    c.style.opacity = opts.hidden ? 0 : 1;
+    c.style.transform = `translate(${x - 5}px, ${y - 3}px)`;
+  }
+  function ripple(x, y) {
+    const r = document.createElement("div");
+    r.className = "ripple";
+    r.style.left = x + "px"; r.style.top = y + "px";
+    $("overlay").appendChild(r);
+    setTimeout(() => r.remove(), 700);
+  }
+  function highlight(b, label, opts = {}) {
+    const pad = opts.pad ?? 8;
+    if (opts.win) {
+      const [l, t, w, h] = LAYOUTS[layoutName][opts.win];
+      const x1 = Math.max(b.x, l + 6), y1 = Math.max(b.y, t + 46);
+      const x2 = Math.min(b.x + b.w, l + w - 6), y2 = Math.min(b.y + b.h, t + h - 6);
+      b = { x: x1, y: y1, w: Math.max(0, x2 - x1), h: Math.max(0, y2 - y1) };
+    }
+    // stage space -> screen space through the camera
+    b = { x: cam.tx + cam.s * b.x - pad, y: cam.ty + cam.s * b.y - pad, w: cam.s * b.w + pad * 2, h: cam.s * b.h + pad * 2 };
+    const x1 = Math.max(4, b.x), y1 = Math.max(4, b.y), x2 = Math.min(1916, b.x + b.w), y2 = Math.min(1076, b.y + b.h);
+    b = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
+    const dim = document.createElement("div");
+    dim.className = "dim";
+    dim.style.clipPath = `path(evenodd, "M0 0H1920V1080H0Z M${b.x} ${b.y}h${b.w}v${b.h}h${-b.w}Z")`;
+    $("hud").appendChild(dim);
+    const el = document.createElement("div");
+    el.className = "hl" + (opts.green ? " green" : "");
+    Object.assign(el.style, { left: b.x + "px", top: b.y + "px", width: b.w + "px", height: b.h + "px" });
+    const below = opts.below || b.y < 90;
+    if (label) el.innerHTML = `<div class="lbl${below ? " below" : ""}">${label}</div>`;
+    $("hud").appendChild(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => { el.classList.add("show"); dim.classList.add("show"); }));
+  }
+  function clearHighlights() {
+    document.querySelectorAll(".hl, .dim").forEach((el) => { el.classList.remove("show"); setTimeout(() => el.remove(), 400); });
+  }
+  function card(id, on) { $(id).classList.toggle("show", on); }
+
+  function slateIn(k, t, p) {
+    const s = $("slate");
+    $("slate-k").textContent = k; $("slate-t").textContent = t; $("slate-p").textContent = p || "";
+    s.style.transition = "none"; s.className = "slate"; void s.offsetWidth; s.style.transition = "";
+    s.classList.add("in");
+  }
+  function slateOut() { const s = $("slate"); s.classList.remove("in"); s.classList.add("out"); }
+
+  function counters(items) {
+    $("stats").innerHTML = items.map(([v, l]) => `<div><b data-v="${v}">0</b><span>${l}</span></div>`).join("");
+    setTimeout(() => {
+      const els = [...document.querySelectorAll("#stats b")];
+      const t0 = performance.now();
+      (function tick(now) {
+        const k = Math.min(1, (now - t0) / 1100), e = 1 - Math.pow(1 - k, 3);
+        els.forEach((el) => (el.textContent = Math.round(Number(el.dataset.v) * e).toLocaleString()));
+        if (k < 1) requestAnimationFrame(tick);
+      })(t0);
+    }, 1100);
+  }
+
+  function along(pathId, dotId, ms) {
+    const p = $(pathId), d = $(dotId), len = p.getTotalLength(), t0 = performance.now();
+    d.style.opacity = 1;
+    return new Promise((res) => {
+      (function tick(now) {
+        const k = Math.min(1, (now - t0) / ms), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        const pt = p.getPointAtLength(len * e);
+        d.setAttribute("cx", pt.x); d.setAttribute("cy", pt.y);
+        if (k < 1) requestAnimationFrame(tick); else { d.style.opacity = 0; res(); }
+      })(t0);
+    });
+  }
+  async function playHow(note) {
+    $("how-note").textContent = note || "";
+    card("card-how", true);
+    const show = (id) => $(id).classList.add("show");
+    await sleep(250);
+    for (const id of ["n1", "n2", "w1", "w2", "n3", "w3", "t3", "n4", "w4", "t4", "n5"]) { show(id); await sleep(90); }
+    if (note) show("how-note");
+    await sleep(250);
+    $("n1").classList.add("hot"); $("n2").classList.add("hot");
+    await Promise.all([along("w1", "p1", 450), along("w2", "p2", 450)]);
+    $("n1").classList.remove("hot"); $("n2").classList.remove("hot");
+    $("n3").classList.add("hot"); await along("w3", "p1", 350); $("n3").classList.remove("hot");
+    $("n4").classList.add("hot"); await along("w4", "p3", 350);
+    $("n5").classList.add("hot"); await sleep(500); $("n5").classList.remove("hot"); $("n4").classList.remove("hot");
+  }
+  function outro(sub, items) {
+    $("outro-sub").textContent = sub;
+    $("outro-checks").innerHTML = items
+      .map(([t, s], i) => `<div style="animation-delay:${0.45 + i * 0.1}s"><svg width="28" height="28" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="rgba(63,211,148,.18)"/><path d="M7 12.5l3.2 3.2L17 9" stroke="#3fd394" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg><span>${t}<small>${s}</small></span></div>`)
+      .join("");
+    card("card-outro", true);
+  }
+  function setUrl(key, url) {
+    const u = new URL(url);
+    $(`win-${key}`).querySelector(".url").innerHTML = `<b>${u.host}</b>${u.pathname === "/" ? "" : u.pathname}${u.search}`;
+  }
+
+  window.stage = { layout, toScreen, zoom, caption, chapters, cursorTo, ripple, highlight, clearHighlights, card, slateIn, slateOut, counters, playHow, outro, setUrl };
+  layout("none");
+</script>
+</body>
+</html>
