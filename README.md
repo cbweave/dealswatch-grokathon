@@ -34,8 +34,8 @@ You need **Node.js 24 or newer** (`node -v`). Nothing else: the database is a lo
 all data sources are free with no keys.
 
 ```bash
-git clone https://github.com/cbweave/dealswatch.git
-cd dealswatch
+git clone https://github.com/cbweave/dealswatch-grokathon.git
+cd dealswatch-grokathon
 npm install
 cp .env.example .env
 npm run dev
